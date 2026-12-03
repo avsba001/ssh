@@ -111,6 +111,15 @@ function resolveProductionIds() {
     };
   }
 
+  // Deploy to Cloudflare writes the newly provisioned D1 binding into the base config.
+  if (isCiBuild() && fs.existsSync(basePath)) {
+    const provisioned = readIdsFromFile(basePath);
+    if (provisioned) {
+      console.log("Using D1 binding from wrangler.jsonc.");
+      return { ...provisioned, useBaseConfig: true };
+    }
+  }
+
   if (shouldResolveProduction()) {
     const discovered = discoverD1FromCloudflare(readDatabaseName());
     if (discovered) return discovered;
@@ -136,6 +145,11 @@ function resolveProductionIds() {
 }
 
 function writeProductionFile(ids) {
+  if (ids.useBaseConfig) {
+    fs.copyFileSync(basePath, productionPath);
+    return;
+  }
+
   let content = fs.readFileSync(examplePath, "utf8");
   content = content.replaceAll("__D1_DATABASE_ID__", ids.d1);
 
